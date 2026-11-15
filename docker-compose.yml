@@ -1,0 +1,23 @@
+# Local Postgres for Kneadly. Port 6543 so it never clashes with a locally installed Postgres.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: kneadly-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kneadly
+      POSTGRES_PASSWORD: kneadly
+      POSTGRES_DB: kneadly
+      TZ: Asia/Kolkata
+    ports:
+      - "6543:5432"
+    volumes:
+      - kneadly-pg:/var/lib/postgresql/data
+      - ./prisma/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kneadly -d kneadly"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  kneadly-pg:

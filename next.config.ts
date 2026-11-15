@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Native / Node-only packages stay out of the bundle.
+  serverExternalPackages: ["pino", "pino-pretty", "@node-rs/argon2", "playwright-core", "pg", "qrcode"],
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" }, // logo & product image uploads (2 MB max, validated server-side)
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +14,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  poweredByHeader: false,
 };
 
 export default nextConfig;

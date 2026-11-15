@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+src/generated
+.next
+storage
+logs
+playwright-report
+test-results
