@@ -36,7 +36,7 @@ export async function kitchenBoard(dayYmd: string) {
     toBake: number;
     awaiting: number;
     ready: number;
-    branches: Array<{ client: string; branch: string; qty: number; status: POStatus }>;
+    branches: Array<{ client: string; branch: string; code: string; qty: number; stage: "pending" | "baking" | "ready" }>;
   };
   const rows = new Map<string, Row>();
   for (const po of pos) {
@@ -58,7 +58,11 @@ export async function kitchenBoard(dayYmd: string) {
       if (po.status === "PREPARING") r.toBake += qty;
       else if (po.status === "PENDING") r.awaiting += qty;
       else r.ready += qty;
-      r.branches.push({ client: po.order.client.displayName, branch: `${po.branch.name} (${po.branch.code})`, qty, status: po.status });
+      // One chip per client branch and stage, summing several orders for the same day.
+      const stage = po.status === "PENDING" ? "pending" : po.status === "PREPARING" ? "baking" : "ready";
+      const existing = r.branches.find((x) => x.client === po.order.client.displayName && x.code === po.branch.code && x.stage === stage);
+      if (existing) existing.qty += qty;
+      else r.branches.push({ client: po.order.client.displayName, branch: po.branch.name, code: po.branch.code, qty, stage });
       rows.set(l.productId, r);
     }
   }

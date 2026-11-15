@@ -1,6 +1,6 @@
 "use client";
 import { Download } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { useAction } from "@/lib/use-action";
@@ -185,14 +185,38 @@ export function TemplateEditor(props: Props) {
           <span>Live preview with sample data</span>
           {previewError ? <span className="text-brick">{previewError}</span> : null}
         </div>
-        <div className="overflow-hidden rounded-lg border border-line bg-[#e9ecf2]">
-          {html ? (
-            <iframe title="Template preview" srcDoc={html} sandbox="" className="h-[1180px] w-full" />
-          ) : (
-            <div className="skeleton m-6 h-[900px]" />
-          )}
-        </div>
+        <ScaledPreview html={html} />
       </div>
+    </div>
+  );
+}
+
+const PAGE_W = 840; // A4 at 96 dpi plus the preview gutter
+const PAGE_H = 1200;
+
+/** Shows the A4 document at a scale that fits the column, so the whole page is visible. */
+function ScaledPreview({ html }: { html: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.8);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / PAGE_W)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="overflow-hidden rounded-lg border border-line bg-[#e9ecf2]" style={{ height: PAGE_H * scale }}>
+      {html ? (
+        <iframe
+          title="Template preview"
+          srcDoc={html}
+          sandbox=""
+          style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, transformOrigin: "top left", border: 0 }}
+        />
+      ) : (
+        <div className="skeleton m-6 h-[600px]" />
+      )}
     </div>
   );
 }

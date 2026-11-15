@@ -67,7 +67,7 @@ export default async function Kitchen({ searchParams }: { searchParams: Promise<
                 <th className="num">To bake</th>
                 <th className="num">Pending</th>
                 <th className="num">Prepared</th>
-                <th className="!pr-5">Branches</th>
+                <th className="!pr-5">Branches (to bake, pending, prepared)</th>
               </tr>
             </thead>
             <tbody>
@@ -94,9 +94,16 @@ export default async function Kitchen({ searchParams }: { searchParams: Promise<
                     <td className="num text-ink-3">{r.awaiting || "-"}</td>
                     <td className="num text-ink-3">{r.ready || "-"}</td>
                     <td className="!pr-5 text-[12.5px] text-ink-2">
-                      {r.branches.map((b, i) => (
-                        <span key={i} className={cn("mr-1.5 mb-1 inline-block rounded px-1.5 py-0.5", b.status === "PENDING" ? "bg-flour text-ink-3" : "bg-butter-100 text-butter-800")}>
-                          {b.client} {b.branch.replace(/^.*\((\w+)\)$/, "$1")}: {b.qty}
+                      {r.branches.map((b) => (
+                        <span
+                          key={`${b.client}-${b.code}-${b.stage}`}
+                          title={`${b.client}, ${b.branch}: ${b.stage === "pending" ? "waiting for acceptance" : b.stage === "baking" ? "to bake" : "already prepared"}`}
+                          className={cn(
+                            "mr-1.5 mb-1 inline-block rounded px-1.5 py-0.5",
+                            b.stage === "pending" ? "bg-flour text-ink-3" : b.stage === "baking" ? "bg-butter-100 text-butter-800" : "bg-teal-50 text-teal",
+                          )}
+                        >
+                          {b.client} {b.code}: {b.qty}
                         </span>
                       ))}
                     </td>

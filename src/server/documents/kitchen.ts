@@ -29,7 +29,7 @@ export function renderKitchenSheet(board: Board): string {
       <td class="num big">${r.toBake || ""}</td>
       <td class="num">${r.awaiting || ""}</td>
       <td class="num">${r.ready || ""}</td>
-      <td class="branches">${r.branches.map((b) => `${b.branch}: ${b.qty}`).join(", ")}</td>
+      <td class="branches">${r.branches.map((b) => `${b.client} ${b.code}: ${b.qty}${b.stage === "pending" ? " (pending)" : b.stage === "ready" ? " (ready)" : ""}`).join(", ")}</td>
     </tr>`);
     return out;
   });

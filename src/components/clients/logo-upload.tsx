@@ -43,7 +43,7 @@ export function LogoUpload({
         <Button variant="secondary" size="sm" pending={pending} onClick={() => input.current?.click()}>
           <ImageUp className="size-4" /> {label}
         </Button>
-        <p className="mt-1.5 text-[12px] text-ink-3">PNG, JPG or WebP, up to 2 MB. Printed on your purchase orders.</p>
+        <p className="mt-1.5 text-[12px] text-ink-3">PNG, JPG or WebP, up to 2 MB. Printed on purchase orders.</p>
       </div>
     </div>
   );

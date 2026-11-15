@@ -14,8 +14,12 @@ const ACCOUNTS = {
 };
 
 const PAGES = {
-  admin: ["/admin", "/admin/orders", "FIRST_ORDER", "/admin/clients", "FIRST_CLIENT"],
-  chai: ["/portal/order", "/portal/orders", "FIRST_ORDER"],
+  admin: [
+    "/admin", "/admin/orders", "FIRST_ORDER", "/admin/kitchen", "/admin/invoices", "/admin/clients", "FIRST_CLIENT",
+    "/admin/clients?tab=pending", "/admin/products", "/admin/transporters", "/admin/templates", "/admin/templates?tab=invoice",
+    "/admin/analytics", "/admin/requests", "/admin/outbox", "/admin/staff",
+  ],
+  chai: ["/portal", "/portal/order", "/portal/orders", "FIRST_ORDER", "/portal/invoices", "/portal/suggested", "/portal/analytics", "/portal/profile", "/portal/profile?tab=branches", "/admin"],
 };
 
 const browser = await chromium.launch();
@@ -52,7 +56,7 @@ for (const [who, acct] of Object.entries(ACCOUNTS)) {
     }
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(400);
-    const name = `${who}-${String(i++).padStart(2, "0")}-${p.replace(/\//g, "_").slice(0, 40)}.png`;
+    const name = `${who}-${String(i++).padStart(2, "0")}-${p.replace(/[\/?=]/g, "_").slice(0, 40)}.png`;
     await page.screenshot({ path: path.join(out, name), fullPage: false });
     console.log("shot", name);
   }
