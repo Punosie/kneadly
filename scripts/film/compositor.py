@@ -32,29 +32,14 @@ OW, OH = 1920, 1080
 PANEL_W = 1664
 S1 = PANEL_W / VW  # screen px per css px at zoom 1
 P0 = ((OW - PANEL_W) / 2, (OH - VH * S1) / 2)
-ZOOM_EMA, PAN_EMA = 0.085, 0.10
-XFADE = 12
+TWEEN = 66  # frames per camera move (1.1 s), ease-in-out
+PAD = 6  # transparent edge-coloured border around each source frame (exact window edges)
+XFADE = 14
 FONT_DIR = Path("C:/Windows/Fonts")
 
-# ───────────── camera (sequential, computed up-front) ─────────────
 frames = META["frames"]
 cut_frames = sorted(e["frame"] for e in META["events"] if e["type"] == "cut")
 cut_set = set(cut_frames)
-cams = []
-z = x = y = None
-for i, f in enumerate(frames):
-    if f.get("full"):
-        cams.append(None)
-        z = None
-        continue
-    tz, tx, ty = f["cam"]
-    if z is None or i in cut_set:
-        z, x, y = tz, tx, ty
-    else:
-        z += (tz - z) * ZOOM_EMA
-        x += (tx - x) * PAN_EMA
-        y += (ty - y) * PAN_EMA
-    cams.append((z, x, y))
 
 clicks = [e for e in META["events"] if e["type"] == "click"]
 OUTRO_START = next((e["frame"] for e in META["events"] if e["type"] == "outro"), len(frames))
@@ -93,6 +78,52 @@ def window_rect(cam):
     return ox, oy, s
 
 
+def clamp_rect(ox, oy, sc):
+    w, h = VW * sc, VH * sc
+    ox = min(0, max(OW - w, ox)) if w >= OW else min(OW - w, max(0, ox))
+    oy = min(0, max(OH - h, oy)) if h >= OH else min(OH - h, max(0, oy))
+    return ox, oy, sc
+
+
+def ease(t: float) -> float:
+    return 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
+
+
+# ───────────── camera: one eased move per framing change (no chasing) ─────────────
+# Interpolates the page point under the frame centre linearly and the scale geometrically,
+# so a push-in reads as one smooth camera move; every frame is clamped continuously.
+rects = []
+cur = tw = last = None
+for i, f in enumerate(frames):
+    if f.get("full"):
+        rects.append(None)
+        cur = tw = last = None
+        continue
+    tgt = tuple(f["cam"])
+    if cur is None or i in cut_set:
+        cur, tw, last = window_rect(tgt), None, tgt
+    elif tgt != last:
+        nxt = window_rect(tgt)
+        # longer moves take longer: ~0.9 s for a nudge, up to 1.6 s for a big pan or push-in
+        dist = math.hypot(nxt[0] - cur[0], nxt[1] - cur[1]) + abs(math.log(nxt[2] / cur[2])) * 900
+        dur = int(min(96, max(54, 54 + dist * 0.045)))
+        tw, last = (i, cur, nxt, dur), tgt
+    if tw:
+        e = (i - tw[0] + 1) / tw[3]
+        a, b = tw[1], tw[2]
+        if e >= 1:
+            cur, tw = b, None
+        else:
+            e = ease(e)
+            sc = a[2] * (b[2] / a[2]) ** e
+            ca = ((OW / 2 - a[0]) / a[2], (OH / 2 - a[1]) / a[2])
+            cb = ((OW / 2 - b[0]) / b[2], (OH / 2 - b[1]) / b[2])
+            cx, cy = ca[0] + (cb[0] - ca[0]) * e, ca[1] + (cb[1] - ca[1]) * e
+            cur = clamp_rect(OW / 2 - cx * sc, OH / 2 - cy * sc, sc)
+    rects.append(cur)
+
+
+
 # ───────────── assets (built once per worker) ─────────────
 def background() -> Image.Image:
     yy, xx = np.mgrid[0:OH, 0:OW].astype(np.float32)
@@ -123,6 +154,21 @@ def load(img_idx: int) -> Image.Image:
     return im.convert("RGB")
 
 
+@lru_cache(maxsize=4)
+def load_window(img_idx: int) -> Image.Image:
+    """Source frame as RGBA with rounded corners and a transparent, edge-coloured border, so a
+    single float-precise resample gives exact, antialiased window edges at any camera position."""
+    src = np.asarray(load(img_idx))
+    rgb = np.pad(src, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="edge")
+    h, w = src.shape[:2]
+    m = Image.new("L", (w * 2, h * 2), 0)
+    rad = int(18 / S1 * DSF * 2)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), radius=rad, fill=255)
+    alpha = np.zeros((h + 2 * PAD, w + 2 * PAD), np.uint8)
+    alpha[PAD:PAD + h, PAD:PAD + w] = np.asarray(m.resize((w, h), Image.LANCZOS))
+    return Image.fromarray(np.dstack([rgb, alpha]), "RGBA")
+
+
 @lru_cache(maxsize=64)
 def shadow(w: int, h: int, r: int) -> Image.Image:
     pad = 60
@@ -149,32 +195,22 @@ def cursor_sprite(size: int) -> Image.Image:
 
 def draw_app(i: int) -> Image.Image:
     f = frames[i]
-    cam = cams[i]
-    ox, oy, s = window_rect(cam)
+    ox, oy, s = rects[i]
     w, h = VW * s, VH * s
     canvas = BG.copy()
-    r = int(18 * max(1.0, cam[0] * 0.9))
-    # shadow + window when it doesn't fill the frame
     if w < OW + 2 or h < OH + 2:
-        sw, shh = int(round(w)), int(round(h))
-        sh = shadow(sw, shh, r)
-        canvas.paste((8, 18, 42), (int(ox) - 60, int(oy) - 60), sh)
-    vx0, vy0 = max(0.0, ox), max(0.0, oy)
-    vx1, vy1 = min(float(OW), ox + w), min(float(OH), oy + h)
-    vw, vh = int(round(vx1 - vx0)), int(round(vy1 - vy0))
-    src = load(f["img"])
+        sh = shadow(int(w), int(h), 22)
+        canvas.paste((8, 18, 42), (int(round(ox)) - 60, int(round(oy)) - 60), sh)
+    # visible region in whole output pixels; the source box is computed from those exact pixel
+    # positions in float, so content never snaps to the pixel grid while the camera moves
+    x0, y0 = max(0, math.floor(ox)), max(0, math.floor(oy))
+    x1, y1 = min(OW, math.ceil(ox + w)), min(OH, math.ceil(oy + h))
     k = DSF / s
-    box = ((vx0 - ox) * k, (vy0 - oy) * k, (vx1 - ox) * k, (vy1 - oy) * k)
-    part = src.resize((vw, vh), Image.BICUBIC, box=box, reducing_gap=2.0)
-    if w >= OW and h >= OH:
-        canvas.paste(part, (int(round(vx0)), int(round(vy0))))
-    else:
-        # rounded corners, drawn only for the visible part of the window (2x supersampled)
-        m = Image.new("L", (vw * 2, vh * 2), 0)
-        rx0, ry0 = (ox - vx0) * 2, (oy - vy0) * 2
-        ImageDraw.Draw(m).rounded_rectangle((rx0, ry0, rx0 + w * 2 - 1, ry0 + h * 2 - 1), radius=r * 2, fill=255)
-        canvas.paste(part, (int(round(vx0)), int(round(vy0))), m.resize((vw, vh), Image.BILINEAR))
+    box = ((x0 - ox) * k + PAD, (y0 - oy) * k + PAD, (x1 - ox) * k + PAD, (y1 - oy) * k + PAD)
+    win = load_window(f["img"])
+    part = win.resize((x1 - x0, y1 - y0), Image.BICUBIC, box=box)
     canvas = canvas.convert("RGBA")
+    canvas.alpha_composite(part, (x0, y0))
     # click pulses
     ov = Image.new("RGBA", (OW, OH), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
@@ -188,13 +224,19 @@ def draw_app(i: int) -> Image.Image:
             od.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(255, 206, 74, a), width=max(3, int(4 * s / S1)))
     canvas = Image.alpha_composite(canvas, ov)
     # cursor
-    size = int(30 * (1 + (cam[0] - 1) * 0.55))
+    size = int(30 * (1 + (s / S1 - 1) * 0.55))
     cur = cursor_sprite(size)
     mx, my = ox + f["mx"] * s, oy + f["my"] * s
     canvas.alpha_composite(cur, (int(mx - size * 4 / 24), int(my - size * 2 / 24)))
     # role badge
-    if f.get("role"):
-        draw_pill(canvas, f["role"])
+    # role badge: visible on wide shots, fades away as the camera pushes in (it would cover the app)
+    fade = max(0.0, min(1.0, (1.08 - s / S1) / 0.06))
+    if f.get("role") and fade > 0:
+        layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        draw_pill(layer, f["role"])
+        if fade < 1:
+            layer.putalpha(layer.getchannel("A").point(lambda v: int(v * fade)))
+        canvas.alpha_composite(layer)
     return canvas
 
 

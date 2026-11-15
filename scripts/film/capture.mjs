@@ -54,8 +54,9 @@ function event(type, data = {}) {
 function cam(z, x, y) {
   camT = { z, x, y };
 }
-function fit(box, { hi = 1.7, lo = 1, margin = 60 } = {}) {
-  const z = Math.max(lo, Math.min(hi, VW / (box.width + 2 * margin), VH / (box.height + 2 * margin)));
+const MAX_ZOOM = 1.4;
+function fit(box, { hi = 1.4, lo = 1, margin = 60 } = {}) {
+  const z = Math.max(lo, Math.min(hi, MAX_ZOOM, VW / (box.width + 2 * margin), VH / (box.height + 2 * margin)));
   cam(z, box.x + box.width / 2, box.y + box.height / 2);
 }
 function union(...boxes) {
@@ -66,7 +67,7 @@ function union(...boxes) {
   return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
 }
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-async function moveTo(x, y, n = 30) {
+async function moveTo(x, y, n = 44) {
   const from = { ...mouse };
   for (let i = 1; i <= n; i++) {
     const t = ease(i / n);
@@ -83,7 +84,7 @@ async function box(locator) {
   if (!b) throw new Error("no box");
   return b;
 }
-async function clickOn(locator, { n = 26, after = 10, live = true } = {}) {
+async function clickOn(locator, { n = 42, after = 24, live = true, rest = 0.45 } = {}) {
   const b = await box(locator);
   const x = b.x + b.width / 2;
   const y = b.y + Math.min(b.height / 2, 18);
@@ -91,8 +92,9 @@ async function clickOn(locator, { n = 26, after = 10, live = true } = {}) {
   event("click", { x, y });
   await cur.mouse.click(x, y);
   if (live) await hold(after, 2);
+  still(secs(rest)); // a beat after every click, so one thing happens at a time
 }
-async function typeText(text, perChar = 4) {
+async function typeText(text, perChar = 6) {
   for (const ch of text) {
     await cur.keyboard.type(ch);
     event("key");
@@ -105,6 +107,7 @@ async function waitToast(text) {
   await cur.waitForTimeout(250);
   event("success");
   await hold(16, 2);
+  still(secs(0.9)); // time to read the confirmation
 }
 // Narration: mark where a line starts; `fill` pads with still frames so the scene lasts at least the line.
 const marks = {};
@@ -112,11 +115,12 @@ function say(id) {
   marks[id] = meta.frames.length;
   event("vo", { id });
 }
-function fill(id, pad = 0.5) {
+function fill(id, pad = 1.1) {
   const need = marks[id] + secs(vo[id] + pad) - meta.frames.length;
   if (need > 0) still(need);
 }
 async function cutTo(page, newRole, prepare) {
+  still(secs(0.5)); // rest on the last shot before cutting away
   // off-camera work, then a cut (the compositor cross-dissolves; the mix adds a whoosh)
   if (prepare) await prepare(page);
   cur = page;
@@ -219,38 +223,35 @@ event("cut");
 cam(1, VW / 2, VH / 2);
 await cap(1);
 say("v02");
-still(secs(1.2));
+still(secs(2.0));
 await clickOn(client.getByRole("main").getByRole("link", { name: "New order", exact: true }), { after: 4 });
 await client.waitForURL(/\/portal\/order/);
 await client.waitForLoadState("networkidle");
 await hideScrollbars(client);
 await cap(1);
-fill("v02", 0.2);
+fill("v02");
 
 // Typing across branches
 say("v03");
 const cell = (prod, br) => client.getByLabel(`${prod} for ${br}`);
 const grid = await box(client.locator("table").first());
 fit({ x: grid.x, y: grid.y, width: grid.width, height: Math.min(grid.height, 420) }, { hi: 1.3 });
-still(secs(0.5));
+still(secs(1.3));
 const entries = [
   ["CP Samosa 100G", PNT, "120"],
   ["CP Soft Pav 80G", PNT, "240"],
   ["CP Premium Egg Puff 125G", KRM, "60"],
   ["CP Walnut Brownie 100G", HYD, "24"],
-  ["CP Blueberry Muffin 100G", HYD, "30"],
 ];
 for (const [prod, br, q] of entries) {
   await clickOn(cell(prod, br), { n: 22, after: 2 });
-  await typeText(q, 5);
+  await typeText(q, 7);
   still(8);
 }
 const foot = await box(client.locator("tfoot"));
-fit(union(foot, await box(client.locator("thead").first())), { hi: 1.15 });
-still(secs(1.0));
-cam(1.35, foot.x + foot.width * 0.62, foot.y);
-still(secs(1.2));
-fill("v03", 0.1);
+cam(1.3, foot.x + foot.width * 0.62, foot.y - 40);
+still(secs(2.2));
+fill("v03");
 
 // Review and place
 say("v04");
@@ -267,7 +268,7 @@ const orderId = orderPath.split("/").pop();
 await client.waitForLoadState("networkidle");
 cam(1, VW / 2, VH / 2);
 await waitToast("placed");
-fill("v04", 0.2);
+fill("v04");
 
 // Bakery: Today → order
 await cutTo(bakery, "Wise Knead Bakes, bakery", async (p) => {
@@ -278,15 +279,15 @@ say("v05");
 cam(1, VW / 2, VH / 2);
 still(secs(0.6));
 const queue = await box(bakery.locator("section[aria-label='Waiting on you']"));
-fit(queue, { hi: 1.45 });
-still(secs(1.4));
+fit(queue, { hi: 1.4 });
+still(secs(2.2));
 cam(1, VW / 2, VH / 2);
 await clickOn(bakery.locator("tbody tr").filter({ hasText: "Chai Point" }).first(), { after: 2 });
 await bakery.waitForURL(/\/admin\/orders\/.+/);
 await bakery.waitForLoadState("networkidle");
 await hideScrollbars(bakery);
 await cap(1);
-fill("v05", 0.1);
+fill("v05");
 
 // Revise Panathur, accept the rest
 say("v06");
@@ -297,18 +298,18 @@ fit(await box(qtyInput), { hi: 1.6, margin: 260 });
 still(secs(0.4));
 await clickOn(qtyInput, { n: 20, after: 2 });
 await bakery.keyboard.press("Control+A");
-await typeText("90", 5);
+await typeText("90", 7);
 const reason = bakery.getByLabel(/Reason for the change/);
 fit(union(await box(reason), await box(bakery.getByRole("button", { name: "Confirm with these quantities" }))), { hi: 1.45, margin: 80 });
 await clickOn(reason, { n: 22, after: 2 });
-await typeText("Only 90 samosas possible tomorrow; agreed on call.", 2);
+await typeText("Only 90 samosas possible tomorrow; agreed on call.", 3);
 await clickOn(bakery.getByRole("button", { name: "Confirm with these quantities" }), { after: 2 });
 await waitToast("Confirmed with changes");
 cam(1.25, VW / 2, 260);
 still(secs(0.8));
 await clickOn(bakery.getByRole("button", { name: /Accept all \d+ pending/ }), { after: 2 });
 await waitToast("Accepted");
-fill("v06", 0.1);
+fill("v06");
 void panel;
 
 // Kitchen board
@@ -321,8 +322,8 @@ await hideScrollbars(bakery);
 await cap(1);
 still(secs(0.8));
 cam(1.3, VW * 0.6, VH * 0.62);
-still(secs(1.6));
-fill("v07", 0.1);
+still(secs(2.6));
+fill("v07");
 
 // Prepare + invoice
 await cutTo(bakery, "Wise Knead Bakes, bakery", async (p) => {
@@ -350,14 +351,14 @@ await cutTo(bakery, "Wise Knead Bakes, bakery", async (p) => {
 });
 cam(1.0, VW / 2, VH / 2);
 still(secs(1.0));
-cam(1.55, VW * 0.42, VH * 0.36);
-still(secs(1.8));
+cam(1.4, VW * 0.42, VH * 0.36);
+still(secs(2.6));
 await bakery.mouse.wheel(0, 600);
 await bakery.waitForTimeout(500);
 await cap(1);
 cam(1.35, VW / 2, VH * 0.55);
 still(secs(1.6));
-fill("v08", 0.1);
+fill("v08");
 
 // Client reports payment; bakery confirms; dispatch gate
 await cutTo(client, "Chai Point, client", async (p) => {
@@ -377,7 +378,7 @@ const pd = client.getByRole("dialog");
 fit(await box(pd), { hi: 1.5, margin: 30 });
 const ref = pd.getByLabel("UTR or payment reference");
 await clickOn(ref, { n: 18, after: 2 });
-await typeText("UTR428817736521", 2);
+await typeText("UTR428817736521", 3);
 await clickOn(pd.getByRole("button", { name: "Report payment" }), { after: 2 });
 cam(1, VW / 2, VH / 2);
 await waitToast("Payment reported");
@@ -395,8 +396,8 @@ await clickOn(confirmBtn, { after: 2 });
 await waitToast("Payment confirmed");
 const gate = bakery.getByText(/still unpaid/);
 fit(union(await box(gate), await box(bakery.getByRole("button", { name: "Dispatch", exact: true }))), { hi: 1.7, margin: 60 });
-still(secs(1.6));
-fill("v09", 0.1);
+still(secs(2.4));
+fill("v09");
 
 // Dispatch, deliver, client confirms
 await cutTo(bakery, "Wise Knead Bakes, bakery", async (p) => {
@@ -424,7 +425,7 @@ await clickOn(bakery.getByRole("button", { name: "Dispatch", exact: true }), { a
 const dd = bakery.getByRole("dialog");
 fit(await box(dd), { hi: 1.45, margin: 30 });
 await clickOn(dd.getByLabel("E-way bill number"), { n: 18, after: 2 });
-await typeText("331012345678", 2);
+await typeText("331012345678", 3);
 await clickOn(dd.getByRole("button", { name: "Dispatch", exact: true }), { after: 2 });
 cam(1, VW / 2, VH / 2);
 await waitToast("Dispatched");
@@ -454,7 +455,7 @@ cam(1.3, VW * 0.42, VH * 0.36);
 await cap(1);
 event("success");
 still(secs(1.4));
-fill("v10", 0.1);
+fill("v10");
 
 // Analytics
 await cutTo(bakery, "Wise Knead Bakes, bakery", async (p) => {
@@ -465,10 +466,10 @@ say("v11");
 cam(1, VW / 2, VH / 2);
 still(secs(0.6));
 cam(1.25, VW * 0.58, VH * 0.55);
-still(secs(2.4));
+still(secs(3.0));
 cam(1, VW / 2, VH / 2);
 still(secs(1.0));
-fill("v11", 0.3);
+fill("v11");
 
 // Outro
 event("cut");
