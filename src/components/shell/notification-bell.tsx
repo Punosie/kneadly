@@ -44,11 +44,12 @@ export function NotificationBell({ tone = "light" }: { tone?: "light" | "dark" }
   }, [router]);
 
   useEffect(() => {
-    void load();
+    const first = setTimeout(load, 0);
     const t = setInterval(load, 30_000);
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
     return () => {
+      clearTimeout(first);
       clearInterval(t);
       window.removeEventListener("focus", onFocus);
     };
