@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // No floating Next.js badge in development (keeps live demos and recordings clean).
+  devIndicators: false,
 };
 
 export default nextConfig;

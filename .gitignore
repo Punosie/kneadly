@@ -43,3 +43,6 @@ pnpm-debug.log*
 
 # knowledge graph (local)
 /graphify-out/
+
+# demo recordings (large binaries)
+/demo/
