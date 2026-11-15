@@ -1,0 +1,18 @@
+{
+  "voice": "af_heart",
+  "speed": 0.92,
+  "lines": [
+    { "id": "v01", "text": "Wise Knead Bakes supplies cafés and kitchens across Bengaluru, every single morning." },
+    { "id": "v02", "text": "With Needly, a client orders for all of their branches, from one sheet." },
+    { "id": "v03", "text": "Each column is a branch. Totals and G S T update as they type, and an out-of-state branch is billed with I G S T, automatically." },
+    { "id": "v04", "text": "Review, place, and every branch gets its own purchase order, in the bakery's own format." },
+    { "id": "v05", "text": "At the bakery, new orders land straight on the Today screen." },
+    { "id": "v06", "text": "Short on samosas? Confirm a branch with changed quantities and a reason. The client sees exactly what changed." },
+    { "id": "v07", "text": "The kitchen board adds it all up. What to bake, for which day, and for whom." },
+    { "id": "v08", "text": "Mark it prepared, and a G S T tax invoice is issued for each branch, matching the bakery's invoices to the paisa." },
+    { "id": "v09", "text": "Clients report their payments, the bakery confirms them, and nothing leaves until every invoice in the order is paid." },
+    { "id": "v10", "text": "Then dispatch, with the transporter and e-way bill on the invoice. Delivered, and confirmed by the client." },
+    { "id": "v11", "text": "Every step is on record, and both sides get live analytics." },
+    { "id": "v12", "text": "Needly. Order, bake, invoice, deliver. All in one place." }
+  ]
+}
