@@ -1,0 +1,12 @@
+{
+  // pnpm-lock.yaml is generated (8k+ lines). Treat it as plain text so the YAML extension doesn't
+  // try to outline it ("document symbols have been limited to 5000 items"), and keep it read-only.
+  "files.associations": {
+    "pnpm-lock.yaml": "plaintext"
+  },
+  "files.readonlyInclude": {
+    "pnpm-lock.yaml": true
+  },
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "editor.formatOnSave": false
+}
