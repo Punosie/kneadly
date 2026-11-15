@@ -1,26 +1,186 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Wise Knead Bakes ordering, design tokens.
+ * Cobalt comes from the Craev Foods wordmark; butter marks quantities and things that need a hand.
+ */
+@theme {
+  --color-cobalt-50: #eef2fa;
+  --color-cobalt-100: #dce5f5;
+  --color-cobalt-200: #b7c8ea;
+  --color-cobalt-500: #2f5bb5;
+  --color-cobalt-600: #1f4799;
+  --color-cobalt-700: #183a80;
+  --color-cobalt-800: #142f66;
+  --color-cobalt-900: #0e2249;
+
+  --color-ink: #121a2e;
+  --color-ink-2: #3d475c;
+  --color-ink-3: #5a6478;
+  --color-ink-4: #8a93a6;
+
+  --color-flour: #f4f6fa;
+  --color-paper: #ffffff;
+  --color-line: #dde2eb;
+  --color-line-strong: #c4ccda;
+
+  --color-butter: #ffce4a;
+  --color-butter-100: #fff3cc;
+  --color-butter-200: #ffe699;
+  --color-butter-800: #7a5300;
+
+  --color-leaf: #2e7d4f;
+  --color-leaf-50: #e8f4ec;
+  --color-teal: #0e7c66;
+  --color-teal-50: #e3f4ef;
+  --color-brick: #b42318;
+  --color-brick-50: #fdecea;
+  --color-clay: #b45309;
+  --color-clay-50: #fdf0e1;
+
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-pop: 0 10px 30px -12px rgb(14 34 73 / 0.28), 0 2px 6px -2px rgb(14 34 73 / 0.12);
+  --shadow-lift: 0 1px 2px rgb(14 34 73 / 0.06);
+
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-slide-in: slide-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 160ms ease-out;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-flour);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  ::selection {
+    background: var(--color-butter-200);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt-500);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Display headings: Fraunces with the soft axis, echoing the Craev wordmark. */
+  .font-display {
+    font-family: var(--font-display);
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 0;
+    letter-spacing: -0.01em;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Data tables: quiet rules, tabular figures, comfortable rows. */
+  .table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .table th {
+    text-align: left;
+    font-weight: 500;
+    font-size: 12.5px;
+    color: var(--color-ink-3);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+  .table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .table tbody tr.row-link:hover td {
+    background: var(--color-cobalt-50);
+  }
+  .table .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, #e8ecf3 0%, #f2f4f8 50%, #e8ecf3 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s linear infinite;
+    border-radius: 6px;
+  }
 }
