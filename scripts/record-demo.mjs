@@ -55,7 +55,6 @@ await context.addInitScript(() => {
 
 const page = await context.newPage();
 let caption = { title: "", tag: "" };
-let mouse = { x: W / 2, y: H / 2 };
 
 async function drawCaption() {
   await page
@@ -99,7 +98,6 @@ async function moveTo(locator) {
   const x = b.x + b.width / 2;
   const y = b.y + Math.min(b.height / 2, 20);
   await page.mouse.move(x, y, { steps: 22 });
-  mouse = { x, y };
   await wait(220);
 }
 async function click(locator, after = 700) {
