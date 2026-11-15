@@ -1,0 +1,500 @@
+// Kneadly data model.
+// Conventions: money is integer paise (Int), GST rates are basis points (500 = 5%),
+// all timestamps are UTC; business dates (delivery dates) are stored as @db.Date in IST terms.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Identity ─────────────────────────
+
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique // stored lower-case
+  name         String
+  phone        String?
+  passwordHash String?
+  role         Role
+  isActive     Boolean   @default(true)
+  clientId     String?
+  client       Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions       Session[]
+  resetRequests  PasswordResetRequest[] @relation("ResetUser")
+  decidedResets  PasswordResetRequest[] @relation("ResetDecider")
+  notifications  Notification[]
+  invitesCreated Invite[]
+  ordersPlaced   Order[]
+
+  @@index([clientId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // "email:<email>" or "ip:<ip>"
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+// ───────────────────────── Clients ─────────────────────────
+
+enum ClientStatus {
+  INVITED // admin created; client has not registered yet
+  PENDING_APPROVAL // client submitted registration
+  ACTIVE
+  DECLINED
+  SUSPENDED
+}
+
+model Client {
+  id                  String       @id @default(cuid())
+  code                String?      @unique // generated on approval, e.g. WKB-7Q4X9M
+  legalName           String
+  displayName         String
+  logoPath            String?
+  status              ClientStatus @default(INVITED)
+  primaryContactName  String
+  primaryContactPhone String
+  primaryEmail        String // lower-case; registration is only allowed with this email
+
+  // Registered (billing) address
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  district     String?
+  state        String?
+  stateCode    String? // GST state code, e.g. "29" for Karnataka
+  pincode      String?
+  gstin        String?
+  pan          String?
+
+  // Bank details
+  bankAccountNo   String?
+  bankAccountName String?
+  bankName        String?
+  bankBranchName  String?
+  bankIfsc        String?
+
+  declineReason String?
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  approvedById  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  users    User[]
+  branches Branch[]
+  invites  Invite[]
+  products ClientProduct[]
+  orders   Order[]
+}
+
+model Branch {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  code         String // short code, unique per client, e.g. HSK
+  name         String
+  isPrimary    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  district     String?
+  state        String?
+  stateCode    String?
+  pincode      String?
+  gstin        String?
+  contactName  String?
+  contactPhone String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+
+  @@unique([clientId, code])
+  @@index([clientId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  emailedAt   DateTime?
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@index([clientId])
+}
+
+enum ResetStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
+  COMPLETED
+}
+
+model PasswordResetRequest {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation("ResetUser", fields: [userId], references: [id], onDelete: Cascade)
+  status      ResetStatus @default(REQUESTED)
+  note        String?
+  decidedById String?
+  decidedBy   User?       @relation("ResetDecider", fields: [decidedById], references: [id])
+  decidedAt   DateTime?
+  tokenHash   String?     @unique
+  expiresAt   DateTime?
+  usedAt      DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([status])
+}
+
+// ───────────────────────── Catalogue ─────────────────────────
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Product {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  name           String
+  category       String
+  description    String
+  ingredients    String
+  allergens      String?
+  imagePath      String?
+  uom            String        @default("EA")
+  netWeightG     Int?
+  hsn            String
+  gstRateBps     Int // 0, 500, 1200, 1800
+  basePricePaise Int // ex-tax
+  mrpPaise       Int?
+  shelfLifeHours Int
+  status         ProductStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  clients ClientProduct[]
+  lines   PurchaseOrderLine[]
+}
+
+enum ClientProductKind {
+  OFFERED
+  SUGGESTED
+}
+
+model ClientProduct {
+  id             String            @id @default(cuid())
+  clientId       String
+  client         Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  kind           ClientProductKind
+  pricePaise     Int? // overrides product.basePricePaise when set
+  clientItemName String?
+  clientSku      String?
+  sortOrder      Int               @default(0)
+  requestedAt    DateTime? // client asked to start ordering a suggested product
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([clientId, productId])
+  @@index([clientId, kind])
+}
+
+model Transporter {
+  id               String     @id @default(cuid())
+  name             String
+  contactName      String?
+  phone            String?
+  gstin            String?
+  defaultVehicleNo String?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  dispatches       Dispatch[]
+}
+
+// ───────────────────────── Orders ─────────────────────────
+
+model Order {
+  id           String   @id @default(cuid())
+  number       String   @unique
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  placedById   String
+  placedBy     User     @relation(fields: [placedById], references: [id])
+  deliveryDate DateTime @db.Date
+  notes        String?
+  placedAt     DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+
+  @@index([clientId, placedAt])
+  @@index([deliveryDate])
+}
+
+enum POStatus {
+  PENDING
+  PREPARING
+  PREPARED
+  PAID
+  DISPATCHED
+  DELIVERED
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id           String   @id @default(cuid())
+  number       String   @unique // base number; revision is shown as suffix -R<n>
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  branchId     String
+  branch       Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  status       POStatus @default(PENDING)
+  revision     Int      @default(0)
+  revisionNote String?
+
+  isDelayed    Boolean   @default(false)
+  delayReason  String?
+  delayedUntil DateTime? @db.Date
+
+  rejectReason String?
+  cancelReason String?
+  cancelledBy  Role?
+
+  // Snapshots taken when the PO is raised, so documents never change retroactively.
+  vendorSnapshot   Json
+  billingSnapshot  Json
+  shippingSnapshot Json
+  interState       Boolean // IGST when true, CGST+SGST when false
+
+  // Totals for the currently effective quantities (approved qty once accepted).
+  taxablePaise Int
+  cgstPaise    Int
+  sgstPaise    Int
+  igstPaise    Int
+  totalPaise   Int
+
+  // Totals as originally ordered (kept for "original vs revised").
+  orderedTotalPaise Int
+
+  acceptedAt   DateTime?
+  preparedAt   DateTime?
+  paidAt       DateTime?
+  dispatchedAt DateTime?
+  deliveredAt  DateTime?
+  completedAt  DateTime?
+  closedAt     DateTime? // rejected or cancelled
+  clientRemark String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lines    PurchaseOrderLine[]
+  invoice  Invoice?
+  dispatch Dispatch?
+
+  @@index([orderId])
+  @@index([branchId])
+  @@index([status])
+}
+
+model PurchaseOrderLine {
+  id             String        @id @default(cuid())
+  poId           String
+  po             PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sortOrder      Int
+  // snapshot
+  productCode    String
+  productName    String
+  clientItemName String?
+  clientSku      String?
+  hsn            String
+  uom            String
+  gstRateBps     Int
+  ratePaise      Int
+  mrpPaise       Int?
+  // quantities
+  orderedQty     Int
+  approvedQty    Int? // null until accepted; after acceptance this is the effective qty
+
+  @@index([poId])
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAYMENT_REPORTED
+  PAID
+  VOID
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  number            String        @unique
+  poId              String        @unique
+  po                PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Restrict)
+  status            InvoiceStatus @default(UNPAID)
+  issuedAt          DateTime      @default(now())
+  taxablePaise      Int
+  cgstPaise         Int
+  sgstPaise         Int
+  igstPaise         Int
+  totalPaise        Int
+  paymentRef        String?
+  paymentNote       String?
+  paymentReportedAt DateTime?
+  paidAt            DateTime?
+  voidedAt          DateTime?
+  voidReason        String?
+  updatedAt         DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model Dispatch {
+  id            String        @id @default(cuid())
+  poId          String        @unique
+  po            PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  transporterId String
+  transporter   Transporter   @relation(fields: [transporterId], references: [id], onDelete: Restrict)
+  vehicleNo     String
+  eWayBillNo    String?
+  lrNo          String?
+  lrDate        DateTime?     @db.Date
+  dispatchedAt  DateTime      @default(now())
+}
+
+// ───────────────────────── Templates, notifications, audit ─────────────────────────
+
+enum TemplateType {
+  PURCHASE_ORDER
+  INVOICE
+}
+
+model DocumentTemplate {
+  type        TemplateType @id
+  data        Json
+  updatedAt   DateTime     @updatedAt
+  updatedById String?
+}
+
+enum Audience {
+  ADMIN
+  USER
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  audience  Audience
+  userId    String? // set when audience = USER
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([audience, userId, readAt])
+  @@index([createdAt])
+}
+
+enum EmailStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model EmailLog {
+  id         String      @id @default(cuid())
+  to         String
+  subject    String
+  html       String
+  template   String
+  status     EmailStatus
+  providerId String?
+  error      String?
+  createdAt  DateTime    @default(now())
+
+  @@index([createdAt])
+}
+
+model StatusEvent {
+  id         String   @id @default(cuid())
+  entityType String // ORDER | PO | INVOICE | CLIENT
+  entityId   String
+  orderId    String? // for quick timeline lookups
+  action     String
+  fromStatus String?
+  toStatus   String?
+  note       String?
+  actorId    String?
+  actorName  String?
+  actorRole  Role?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([orderId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Counter {
+  key   String @id
+  value Int
+}
