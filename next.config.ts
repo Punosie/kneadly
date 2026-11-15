@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The end-to-end suite runs its own server with a separate build folder, so it can run alongside `pnpm dev`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Native / Node-only packages stay out of the bundle.
   serverExternalPackages: ["pino", "pino-pretty", "@node-rs/argon2", "playwright-core", "pg", "qrcode"],
   experimental: {
