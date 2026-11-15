@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 /** Prepares the dedicated test database (migrations + fresh demo seed) before the suite runs. */
 export default function globalSetup() {
-  const env: Record<string, string> = { ...(process.env as Record<string, string>) };
+  const env: NodeJS.ProcessEnv = { ...process.env };
   if (!process.env.CI && fs.existsSync(".env.test")) {
     for (const line of fs.readFileSync(".env.test", "utf8").split(/\r?\n/)) {
       const m = /^\s*([A-Z0-9_]+)\s*=\s*"?(.*?)"?\s*$/.exec(line);

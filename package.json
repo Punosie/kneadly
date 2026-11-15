@@ -18,9 +18,9 @@
     "db:seed": "tsx --env-file-if-exists=.env --conditions=react-server prisma/seed/index.ts",
     "db:reset": "prisma migrate reset --force && pnpm db:seed",
     "db:studio": "prisma studio",
-    "setup": "pnpm db:up && pnpm exec playwright install chromium && pnpm db:reset",
+    "bootstrap": "pnpm db:up && pnpm exec playwright install chromium && pnpm db:reset",
     "postinstall": "prisma generate",
-    "prepare": "husky || true"
+    "prepare": "husky"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -73,5 +73,13 @@
     "typescript": "^5",
     "vitest": "^5.1.0"
   },
-  "packageManager": "pnpm@11.8.0"
+  "packageManager": "pnpm@11.8.0",
+  "lint-staged": {
+    "*.{ts,tsx,mjs}": [
+      "eslint --fix --no-warn-ignored"
+    ]
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }
