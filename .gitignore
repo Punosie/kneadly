@@ -40,3 +40,6 @@ npm-debug.log*
 pnpm-debug.log*
 .vercel
 .idea
+
+# knowledge graph (local)
+/graphify-out/

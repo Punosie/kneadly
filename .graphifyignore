@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.next-e2e/
+.next-build/
+src/generated/
+storage/
+logs/
+public/products/
+public/brand/
+test-results/
+playwright-report/
+graphify-out/
+pnpm-lock.yaml
