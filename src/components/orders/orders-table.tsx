@@ -33,8 +33,8 @@ export function OrdersTable({ rows, base, showClient, empty }: { rows: OrderList
               aria-label={`Open ${r.number}`}
             >
               <td className="!pl-5">
-                <span className="font-semibold tnum">{r.number}</span>
-                <span className="block text-[12.5px] text-ink-3">Placed {formatDateTime(r.placedAt)}</span>
+                <span className="font-semibold whitespace-nowrap tnum">{r.number}</span>
+                <span className="block text-[12.5px] whitespace-nowrap text-ink-3">Placed {formatDateTime(r.placedAt)}</span>
               </td>
               {showClient ? (
                 <td>

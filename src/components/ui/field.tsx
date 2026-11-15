@@ -8,7 +8,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10", className)} {...props} />;
+  return <input ref={ref} className={cn(control, "h-10", className)} suppressHydrationWarning {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(

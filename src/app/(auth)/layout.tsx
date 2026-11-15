@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </span>
         </div>
         <div className="flex flex-1 items-center py-10">
-          <div className="w-full max-w-[400px] animate-rise">{children}</div>
+          <div className="w-full max-w-[400px]">{children}</div>
         </div>
         <p className="text-[12px] text-ink-4">Powered by Kneadly</p>
       </main>

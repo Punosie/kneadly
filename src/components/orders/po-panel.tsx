@@ -172,7 +172,7 @@ export function PoPanel({
                       ) : (
                         <span className="size-10 shrink-0 rounded-md bg-flour" />
                       )}
-                      <div className="min-w-0">
+                      <div className="min-w-[180px]">
                         <p className="font-medium">{l.clientItemName ?? l.productName}</p>
                         <p className="text-[12.5px] text-ink-3">
                           {l.clientSku ?? l.productCode}

@@ -51,16 +51,19 @@ async function wipe() {
 async function makeLogos() {
   const dir = path.join(process.cwd(), "storage", "logos");
   await fs.mkdir(dir, { recursive: true });
+  // Square typographic marks (stand-ins for the clients' own logos, which they can upload).
+  const tile = (bg: string, fg: string, letter: string, word: string, font: string) =>
+    `<div style="width:160px;height:160px;border-radius:36px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:${font}"><div style="font-size:78px;font-weight:800;line-height:1">${letter}</div><div style="font-size:19px;font-weight:700;margin-top:6px;letter-spacing:.3px">${word}</div></div>`;
   const marks: Record<string, string> = {
-    firstclub: `<div style="display:flex;align-items:center;gap:14px;font-family:Georgia,serif"><div style="width:76px;height:76px;border-radius:18px;background:#0F5132;color:#F4E9C8;display:grid;place-items:center;font-size:44px;font-weight:700">F</div><div style="font-size:46px;font-weight:700;color:#0F5132;letter-spacing:-1px">FirstClub</div></div>`,
-    chaipoint: `<div style="display:flex;align-items:center;gap:14px;font-family:'Trebuchet MS',Arial,sans-serif"><div style="width:76px;height:76px;border-radius:50%;background:#B3261E;color:#fff;display:grid;place-items:center;font-size:40px;font-weight:800">C</div><div style="font-size:44px;font-weight:800;color:#B3261E">chai point</div></div>`,
-    monsoon: `<div style="display:flex;align-items:center;gap:14px;font-family:Arial,sans-serif"><div style="width:76px;height:76px;border-radius:12px;background:#155E75;color:#fff;display:grid;place-items:center;font-size:40px;font-weight:800">M</div><div style="font-size:42px;font-weight:700;color:#155E75">Monsoon Kitchens</div></div>`,
+    firstclub: tile("#0F5132", "#F4E9C8", "F", "FirstClub", "Georgia,serif"),
+    chaipoint: tile("#B3261E", "#FFFFFF", "c", "chai point", "'Trebuchet MS',Arial,sans-serif"),
+    monsoon: tile("#155E75", "#FFFFFF", "M", "Monsoon", "Arial,sans-serif"),
   };
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     for (const [key, markup] of Object.entries(marks)) {
-      await page.setContent(`<html><body style="margin:0;background:transparent"><div id="m" style="display:inline-block;padding:8px">${markup}</div></body></html>`);
+      await page.setContent(`<html><body style="margin:0;background:transparent"><div id="m" style="display:inline-block">${markup}</div></body></html>`);
       await page.locator("#m").screenshot({ path: path.join(dir, `${key}.png`), omitBackground: true });
     }
   } finally {

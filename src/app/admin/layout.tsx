@@ -34,7 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <aside className="sticky top-0 hidden h-dvh flex-col bg-cobalt-800 lg:flex">
         <div className="px-5 pt-6 pb-5">
-          <img src="/brand/craev-foods.png" alt="Craev Foods" className="h-9 w-auto brightness-0 invert" />
+          <img src="/brand/craev-foods-white.png" alt="Craev Foods" className="h-10 w-auto" />
           <p className="mt-2 text-[12.5px] text-white/60">Wise Knead Bakes, bakery console</p>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4" aria-label="Bakery console">

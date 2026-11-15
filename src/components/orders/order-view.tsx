@@ -101,7 +101,7 @@ export function OrderView({
         </Summary>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 2xl:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg border border-line bg-paper p-1" role="tablist" aria-label="Branch purchase orders">
             {order.purchaseOrders.map((po) => (

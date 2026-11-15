@@ -187,12 +187,12 @@ export function OrderGrid({
           <table className="w-full border-separate border-spacing-0 text-[14px] tnum">
             <thead className="sticky top-0 z-20">
               <tr>
-                <th className="sticky left-0 z-30 min-w-[330px] border-b border-line bg-paper px-5 py-3 text-left align-bottom text-[12.5px] font-medium text-ink-3">
+                <th className="sticky left-0 z-30 w-[340px] min-w-[340px] border-b border-line bg-paper px-5 py-3 text-left align-bottom text-[12.5px] font-medium text-ink-3">
                   {visible.length} of {products.length} products
                 </th>
-                <th className="border-b border-line bg-paper px-3 py-3 text-right align-bottom text-[12.5px] font-medium text-ink-3">Price / unit</th>
+                <th className="w-[104px] border-b border-line bg-paper px-3 py-3 text-right align-bottom text-[12.5px] font-medium whitespace-nowrap text-ink-3">Price / unit</th>
                 {branches.map((b) => (
-                  <th key={b.id} className="min-w-[124px] border-b border-l border-line bg-paper px-3 pt-3 pb-2 text-left align-bottom">
+                  <th key={b.id} className="w-[118px] min-w-[112px] border-b border-l border-line bg-paper px-3 pt-3 pb-2 text-left align-bottom">
                     <span className="font-display block text-[22px] leading-none text-cobalt-700">{b.code}</span>
                     <span className="mt-1 block truncate text-[12.5px] font-medium text-ink-2" title={b.name}>
                       {b.name}
@@ -214,7 +214,7 @@ export function OrderGrid({
                 const rowFilled = branches.some((b) => n(p.productId, b.id) > 0);
                 return (
                   <tr key={p.productId} className={cn("group", rowFilled && "bg-butter-100/25")}>
-                    <td className={cn("sticky left-0 z-10 border-b border-line px-5 py-2.5", rowFilled ? "bg-[#fffbee]" : "bg-paper group-hover:bg-flour")}>
+                    <td className={cn("sticky left-0 z-10 w-[340px] max-w-[340px] border-b border-line px-5 py-2.5", rowFilled ? "bg-[#fffbee]" : "bg-paper group-hover:bg-flour")}>
                       <div className="flex items-center gap-3">
                         <button type="button" onClick={() => setInfo(p)} className="relative shrink-0 overflow-hidden rounded-md" aria-label={`About ${p.name}`}>
                           {p.imagePath ? <img src={p.imagePath} alt="" className="size-12 object-cover" /> : <span className="block size-12 bg-flour" />}
