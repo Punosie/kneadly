@@ -80,7 +80,7 @@ How it fits together:
 - **Files:** `STORAGE_DRIVER=supabase` stores logos and product photos in the private bucket `kneadly-files`. The default, `local`, uses `storage/` on disk. The database holds the same `/files/...` paths either way, and the signed-in-only `/files` route serves them.
 - **PDFs:** generated in plain JavaScript with pdfmake (`src/server/documents/pdf.ts`), so no browser is needed on the server. The HTML templates next to it are used for the in-app previews. Keep both in step when changing a document.
 - **Lockdown:** the app never uses Supabase's Data API, so every table has row-level security on with no policies (`scripts/supabase-lockdown.sql`). Re-run that script after migrations that add tables.
-- **Safety:** `pnpm db:seed` refuses to run against anything but localhost unless `ALLOW_REMOTE_SEED=1`, which only `db:supabase:seed` sets.
+- **Safety:** `pnpm db:seed` refuses to run against anything but localhost unless it gets `--allow-remote` (or `ALLOW_REMOTE_SEED=1`), which only `db:supabase:seed` passes.
 - **Vercel environment variables:** `DATABASE_URL` (pooler), `SESSION_SECRET`, `APP_URL`, `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LOG_LEVEL`. The `RESEND_*` variables are optional.
 
 ## Debug logging

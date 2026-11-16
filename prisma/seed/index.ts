@@ -50,15 +50,15 @@ async function wipe() {
 }
 
 /**
- * The seed wipes every table, so it only runs against a local database unless ALLOW_REMOTE_SEED=1
- * (set by `pnpm db:supabase:seed`).
+ * The seed wipes every table, so it only runs against a local database unless ALLOW_REMOTE_SEED=1 or
+ * --allow-remote is passed (as `pnpm db:supabase:seed` does).
  */
 function assertSafeTarget() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   const host = new URL(url).hostname;
   const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
-  if (!local && process.env.ALLOW_REMOTE_SEED !== "1") {
+  if (!local && process.env.ALLOW_REMOTE_SEED !== "1" && !process.argv.includes("--allow-remote")) {
     console.error(`Refusing to seed ${host}: the seed deletes ALL data first. Use \`pnpm db:supabase:seed\` or set ALLOW_REMOTE_SEED=1.`);
     process.exit(1);
   }
