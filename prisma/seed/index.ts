@@ -59,8 +59,7 @@ function assertSafeTarget() {
   const host = new URL(url).hostname;
   const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
   if (!local && process.env.ALLOW_REMOTE_SEED !== "1" && !process.argv.includes("--allow-remote")) {
-    console.error(`Refusing to seed ${host}: the seed deletes ALL data first. Use \`pnpm db:supabase:seed\` or set ALLOW_REMOTE_SEED=1.`);
-    process.exit(1);
+    throw new Error(`Refusing to seed ${host}: the seed deletes ALL data first. Use \`pnpm db:supabase:seed\` or set ALLOW_REMOTE_SEED=1.`);
   }
   console.log(`Target database: ${host}`);
 }
@@ -481,7 +480,7 @@ function financialYearOf(ymd: string): string {
 
 main()
   .catch((err) => {
-    console.error("Seed failed:", err);
+    console.error("Seed failed:", err instanceof Error && err.message.startsWith("Refusing") ? err.message : err);
     process.exitCode = 1;
   })
   .finally(async () => {
