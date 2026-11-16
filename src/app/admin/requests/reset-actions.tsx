@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -9,6 +10,7 @@ import { useAction } from "@/lib/use-action";
 import { approveReset, declineReset } from "../actions";
 
 export function ResetActions({ requestId, name }: { requestId: string; name: string }) {
+  const router = useRouter();
   const { run, pending } = useAction(approveReset);
   const [send, setSend] = useState(true);
   const [declining, setDeclining] = useState(false);
@@ -39,7 +41,13 @@ export function ResetActions({ requestId, name }: { requestId: string; name: str
         fn={declineReset}
         success="Reset declined"
       />
-      <Dialog open={result !== null} onOpenChange={(o) => !o && setResult(null)} title="Reset link ready" description={`Share it with ${name} if the email doesn't arrive.`}>
+      <Dialog
+        open={result !== null}
+        onOpenChange={(o) => {
+          if (o) return;
+          setResult(null);
+          router.refresh(); // now move the request into "Recent reset decisions"
+        }} title="Reset link ready" description={`Share it with ${name} if the email doesn't arrive.`}>
         {result ? <CopyLink link={result.link} expiresAt={result.expiresAt} note="Password reset link" /> : null}
       </Dialog>
     </div>

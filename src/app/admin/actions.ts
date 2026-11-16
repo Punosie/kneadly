@@ -272,9 +272,11 @@ export const saveTemplate = action(
   },
 );
 
+// No automatic refresh: it would drop this request's row, and with it the dialog showing the reset
+// link, in the same update. ResetActions refreshes once that dialog is closed.
 export const approveReset = action(
   "admin.reset.approve",
-  { access: "ADMIN", schema: z.object({ requestId: id, send: z.boolean() }) },
+  { access: "ADMIN", schema: z.object({ requestId: id, send: z.boolean() }), refresh: false },
   (i, c) => accounts.approvePasswordReset(c.tx, actor(c.user), i.requestId, i.send, c.after),
 );
 

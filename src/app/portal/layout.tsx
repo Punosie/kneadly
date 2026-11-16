@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { requireClientPage } from "@/server/auth/session";
 import { NotificationBell } from "@/components/shell/notification-bell";
 import { TopLink } from "@/components/shell/nav-link";
@@ -11,7 +12,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const client = user.client;
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur" style={{ viewTransitionName: "portal-header" }}>
         <div className="mx-auto flex h-16 max-w-[1360px] items-center gap-6 px-6 lg:px-10">
           <Link href="/portal" className="flex min-w-0 items-center gap-3">
             <Avatar name={client.displayName} src={client.logoPath} size={38} />
@@ -53,7 +54,12 @@ export default async function PortalLayout({ children }: { children: React.React
           <TopLink href="/portal/analytics">Analytics</TopLink>
         </nav>
       </header>
-      <main className="mx-auto max-w-[1360px] px-6 py-8 lg:px-10">{children}</main>
+      <main className="mx-auto max-w-[1360px] px-6 py-8 lg:px-10">
+        {/* Only tab navigations (tagged "page" by TopLink) animate; saves and refreshes don't. */}
+        <ViewTransition update={{ page: "page", default: "none" }} default="none">
+          <div>{children}</div>
+        </ViewTransition>
+      </main>
       <footer className="mx-auto flex max-w-[1360px] items-center justify-between px-6 pb-8 text-[12px] text-ink-4 lg:px-10">
         <span className="flex items-center gap-2">
           <img src="/brand/craev-foods.png" alt="" className="h-4 w-auto opacity-60" /> Wise Knead Bakes Private Limited

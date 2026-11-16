@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Product photos on the sign-in rails are served a little sharper than the default 75.
+  images: { qualities: [75, 85] },
   poweredByHeader: false,
   // No floating Next.js badge in development (keeps live demos and recordings clean).
   devIndicators: false,

@@ -8,6 +8,7 @@ import { formatRupees } from "@/server/domain/money";
 import { poDisplayNumber } from "@/server/domain/numbering";
 import { LinkButton } from "@/components/ui/button";
 import { PageHeader, Stat } from "@/components/ui/misc";
+import { Odometer, RevealText, RupeeOdometer } from "@/components/ui/motion";
 import { NoOrders, OrdersTable } from "@/components/orders/orders-table";
 
 export const metadata = { title: "Home" };
@@ -66,7 +67,7 @@ export default async function ClientHome() {
   return (
     <>
       <PageHeader
-        title={`Hello, ${first}`}
+        title={<RevealText text={`Hello, ${first}`} />}
         subtitle={tasks.length ? `${tasks.length} thing${tasks.length > 1 ? "s" : ""} need${tasks.length > 1 ? "" : "s"} your attention.` : "You're all caught up."}
         actions={
           <>
@@ -83,16 +84,16 @@ export default async function ClientHome() {
       />
 
       <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Orders in progress" value={open.length} href="/portal/orders" />
-        <Stat label="Arriving today or tomorrow" value={dueSoon.length} />
+        <Stat label="Orders in progress" value={<Odometer value={open.length} />} href="/portal/orders" />
+        <Stat label="Arriving today or tomorrow" value={<Odometer value={dueSoon.length} />} />
         <Stat
           label="Invoices to pay"
-          value={formatRupees(unpaid.reduce((s, i) => s + i.totalPaise, 0))}
+          value={<RupeeOdometer paise={unpaid.reduce((s, i) => s + i.totalPaise, 0)} />}
           note={`${unpaid.length} unpaid, ${toPay.length - unpaid.length} awaiting the bakery's confirmation`}
           tone={unpaid.length ? "attention" : "default"}
           href="/portal/invoices"
         />
-        <Stat label="Deliveries to confirm" value={toConfirm.length} tone={toConfirm.length ? "attention" : "default"} />
+        <Stat label="Deliveries to confirm" value={<Odometer value={toConfirm.length} />} tone={toConfirm.length ? "attention" : "default"} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -101,8 +102,12 @@ export default async function ClientHome() {
             <section className="mb-8">
               <h2 className="mb-3 text-[16px] font-semibold">Needs your attention</h2>
               <ul className="divide-y divide-line overflow-hidden rounded-lg border border-butter bg-paper">
-                {tasks.map((t) => (
-                  <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                {tasks.map((t, i) => (
+                  <li
+                    key={t.key}
+                    className="enter flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                    style={{ "--enter-delay": `${250 + i * 70}ms` } as React.CSSProperties}
+                  >
                     <span className="min-w-0">
                       <span className="block text-[14px] font-medium">{t.text}</span>
                       {t.meta ? <span className="block truncate text-[12.5px] text-ink-3">{t.meta}</span> : null}

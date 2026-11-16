@@ -78,7 +78,7 @@ export function NotificationBell({ tone = "light" }: { tone?: "light" | "dark" }
       >
         <Bell className="size-[19px]" />
         {data.unread ? (
-          <span className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink tnum">
+          <span key={data.unread} className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] animate-[badge-pop_420ms_cubic-bezier(0.2,0.8,0.2,1.2)] place-items-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink tnum">
             {data.unread > 9 ? "9+" : data.unread}
           </span>
         ) : null}
