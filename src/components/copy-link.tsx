@@ -33,7 +33,7 @@ export function CopyLink({ link, expiresAt, note }: { link: string; expiresAt?: 
       </div>
       {expiresAt ? (
         <p className="mt-2 text-[12.5px] text-ink-3">
-          Works once, until {new Date(expiresAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. It is shown
+          Works once, until {new Date(expiresAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}. It is shown
           only now; generate a new one if you lose it.
         </p>
       ) : null}

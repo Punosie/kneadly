@@ -15,8 +15,10 @@ next-env.d.ts
 # env (only the examples are committed)
 .env
 .env.local
+.env.supabase
 .env.*.local
 !.env.example
+!.env.supabase.example
 !.env.test
 
 # app data

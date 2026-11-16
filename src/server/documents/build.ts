@@ -8,11 +8,35 @@ import { poDisplayNumber } from "../domain/numbering";
 import { label, type POStatus } from "../domain/status";
 import type { SessionUser } from "../auth/session";
 import { effectiveQty, lineTax } from "../services/orders";
-import { getInvoiceTemplate, getPoTemplate, type InvoiceTemplate, type POTemplate } from "../services/templates";
+import {
+  getInvoiceTemplate,
+  getPoTemplate,
+  type InvoiceTemplate,
+  type POTemplate,
+} from "../services/templates";
 import { imageDataUri } from "../services/files";
 import type { PartySnapshot } from "../services/snapshots";
 import { renderPurchaseOrder, type PoDocData, type PoDocLine } from "./purchase-order";
 import { renderInvoice, type InvoiceDocData } from "./invoice";
+import type { PdfSource } from "./pdf";
+
+/** A built document: HTML for in-app previews, plus the data the PDF renderer lays out. */
+export interface BuiltDoc {
+  html: string;
+  filename: string;
+  pdf: PdfSource;
+}
+
+const poDoc = (data: PoDocData, filename: string): BuiltDoc => ({
+  html: renderPurchaseOrder(data),
+  filename,
+  pdf: { kind: "po", data },
+});
+const invoiceDoc = (data: InvoiceDocData, filename: string): BuiltDoc => ({
+  html: renderInvoice(data),
+  filename,
+  pdf: { kind: "invoice", data },
+});
 
 function scopeWhere(user: SessionUser) {
   return user.role === "ADMIN" ? {} : { clientId: user.clientId ?? "__none__" };
@@ -29,7 +53,12 @@ async function qr(text: string): Promise<string> {
 }
 
 /** Branch purchase order. version "original" shows quantities as the client first ordered them. */
-export async function buildPoHtml(user: SessionUser, poId: string, version: "current" | "original" = "current", tpl?: POTemplate) {
+export async function buildPoHtml(
+  user: SessionUser,
+  poId: string,
+  version: "current" | "original" = "current",
+  tpl?: POTemplate,
+) {
   const po = await db.purchaseOrder.findFirst({
     where: { id: poId, order: scopeWhere(user) },
     include: { order: true, lines: { orderBy: { sortOrder: "asc" } } },
@@ -58,7 +87,9 @@ export async function buildPoHtml(user: SessionUser, poId: string, version: "cur
   const totals = sumTaxes(lines);
   const number = original ? po.number : poDisplayNumber(po.number, po.revision);
   const dateYmd = istDay(po.createdAt);
-  const deliveryYmd = po.delayedUntil ? dbDateToYmd(po.delayedUntil) : dbDateToYmd(po.order.deliveryDate);
+  const deliveryYmd = po.delayedUntil
+    ? dbDateToYmd(po.delayedUntil)
+    : dbDateToYmd(po.order.deliveryDate);
   const billing = po.billingSnapshot as unknown as PartySnapshot;
   const data: PoDocData = {
     title: "Purchase Order",
@@ -79,20 +110,29 @@ export async function buildPoHtml(user: SessionUser, poId: string, version: "cur
     totals,
     template,
     clientLogoUri: await imageDataUri(billing.logoPath),
-    qrDataUri: await qr(`${number}\n${billing.name}\nINR ${(totals.totalPaise / 100).toFixed(2)}\nDelivery ${deliveryYmd}`),
+    qrDataUri: await qr(
+      `${number}\n${billing.name}\nINR ${(totals.totalPaise / 100).toFixed(2)}\nDelivery ${deliveryYmd}`,
+    ),
   };
-  return { html: renderPurchaseOrder(data), filename: `${number}.pdf` };
+  return poDoc(data, `${number}.pdf`);
 }
 
 /** Consolidated "gross" PO for a whole order: same products summed across branches. */
 export async function buildGrossPoHtml(user: SessionUser, orderId: string) {
   const order = await db.order.findFirst({
     where: { id: orderId, ...scopeWhere(user) },
-    include: { purchaseOrders: { include: { branch: true, lines: { orderBy: { sortOrder: "asc" } } }, orderBy: { createdAt: "asc" } } },
+    include: {
+      purchaseOrders: {
+        include: { branch: true, lines: { orderBy: { sortOrder: "asc" } } },
+        orderBy: { createdAt: "asc" },
+      },
+    },
   });
   if (!order || order.purchaseOrders.length === 0) throw new NotFoundError("That order");
   const template = await getPoTemplate();
-  const activePos = order.purchaseOrders.filter((p) => p.status !== "REJECTED" && p.status !== "CANCELLED");
+  const activePos = order.purchaseOrders.filter(
+    (p) => p.status !== "REJECTED" && p.status !== "CANCELLED",
+  );
   const source = activePos.length ? activePos : order.purchaseOrders;
   const agg = new Map<string, PoDocLine>();
   for (const po of source) {
@@ -156,15 +196,29 @@ export async function buildGrossPoHtml(user: SessionUser, orderId: string) {
     totals,
     template,
     clientLogoUri: await imageDataUri(billing.logoPath),
-    qrDataUri: await qr(`${order.number}\n${billing.name}\nINR ${(totals.totalPaise / 100).toFixed(2)}`),
+    qrDataUri: await qr(
+      `${order.number}\n${billing.name}\nINR ${(totals.totalPaise / 100).toFixed(2)}`,
+    ),
   };
-  return { html: renderPurchaseOrder(data), filename: `${order.number}-gross-PO.pdf` };
+  return poDoc(data, `${order.number}-gross-PO.pdf`);
 }
 
-export async function buildInvoiceHtml(user: SessionUser, invoiceId: string, tpl?: InvoiceTemplate) {
+export async function buildInvoiceHtml(
+  user: SessionUser,
+  invoiceId: string,
+  tpl?: InvoiceTemplate,
+) {
   const inv = await db.invoice.findFirst({
     where: { id: invoiceId, po: { order: scopeWhere(user) } },
-    include: { po: { include: { order: true, lines: { orderBy: { sortOrder: "asc" } }, dispatch: { include: { transporter: true } } } } },
+    include: {
+      po: {
+        include: {
+          order: true,
+          lines: { orderBy: { sortOrder: "asc" } },
+          dispatch: { include: { transporter: true } },
+        },
+      },
+    },
   });
   if (!inv) throw new NotFoundError("That invoice");
   const template = tpl ?? (await getInvoiceTemplate());
@@ -199,7 +253,7 @@ export async function buildInvoiceHtml(user: SessionUser, invoiceId: string, tpl
     template,
     logoUri: await imageDataUri(template.logoPath),
   };
-  return { html: renderInvoice(data), filename: `${inv.number.replaceAll("/", "-")}.pdf` };
+  return invoiceDoc(data, `${inv.number.replaceAll("/", "-")}.pdf`);
 }
 
 /** Template previews with realistic sample data, rendered from unsaved template edits. */
@@ -225,7 +279,12 @@ export async function buildSamplePoHtml(tpl: POTemplate) {
   const billing: PartySnapshot = {
     name: "Firstclub Technology PVT. LTD",
     gstin: "29AAGCF0834Q1Z4",
-    addressLines: ["Block No. 1, Survey No 27/1&2, Devalapura Village", "Anugondanahalli, Hoskote", "Bengaluru Rural", "Karnataka 560067"],
+    addressLines: [
+      "Block No. 1, Survey No 27/1&2, Devalapura Village",
+      "Anugondanahalli, Hoskote",
+      "Bengaluru Rural",
+      "Karnataka 560067",
+    ],
     stateName: "Karnataka",
     stateCode: "29",
     contactName: "Procurement team",
@@ -233,28 +292,30 @@ export async function buildSamplePoHtml(tpl: POTemplate) {
     email: null,
   };
   const today = istDay();
-  const html = renderPurchaseOrder({
-    title: "Purchase Order",
-    number: "PO-26111501-SAMPLEHSK",
-    dateYmd: today,
-    releaseYmd: today,
-    deliveryYmd: addDays(today, 2),
-    expiryYmd: addDays(today, 2 + tpl.expiryDaysAfterDelivery),
-    statusText: "APPROVED",
-    revisionNote: null,
-    showOrderedColumn: false,
-    vendor: tpl.vendor,
-    billing,
-    shipping: { ...billing, branchName: "Hoskote Warehouse", branchCode: "HSK" },
-    branchSummary: null,
-    interState: false,
-    lines,
-    totals: sumTaxes(lines),
-    template: tpl,
-    clientLogoUri: null,
-    qrDataUri: await qr("SAMPLE PURCHASE ORDER"),
-  });
-  return { html, filename: "sample-purchase-order.pdf" };
+  return poDoc(
+    {
+      title: "Purchase Order",
+      number: "PO-26111501-SAMPLEHSK",
+      dateYmd: today,
+      releaseYmd: today,
+      deliveryYmd: addDays(today, 2),
+      expiryYmd: addDays(today, 2 + tpl.expiryDaysAfterDelivery),
+      statusText: "APPROVED",
+      revisionNote: null,
+      showOrderedColumn: false,
+      vendor: tpl.vendor,
+      billing,
+      shipping: { ...billing, branchName: "Hoskote Warehouse", branchCode: "HSK" },
+      branchSummary: null,
+      interState: false,
+      lines,
+      totals: sumTaxes(lines),
+      template: tpl,
+      clientLogoUri: null,
+      qrDataUri: await qr("SAMPLE PURCHASE ORDER"),
+    },
+    "sample-purchase-order.pdf",
+  );
 }
 
 export async function buildSampleInvoiceHtml(tpl: InvoiceTemplate) {
@@ -264,7 +325,15 @@ export async function buildSampleInvoiceHtml(tpl: InvoiceTemplate) {
     ["CP Walnut Brownie 100G", 17, 4805, 500],
     ["CP Soft Pav 80G", 240, 800, 0],
   ];
-  const lines = rows.map(([name, qty, rate, bps]) => ({ name, hsn: "1905", qty, uom: "EA", ratePaise: rate, gstRateBps: bps, ...computeLine(qty, rate, bps, false) }));
+  const lines = rows.map(([name, qty, rate, bps]) => ({
+    name,
+    hsn: "1905",
+    qty,
+    uom: "EA",
+    ratePaise: rate,
+    gstRateBps: bps,
+    ...computeLine(qty, rate, bps, false),
+  }));
   const party: PartySnapshot = {
     name: "MOUNTAIN TRAIL FOODS PRIVATE LIMITED",
     branchName: "Panathur",
@@ -278,24 +347,26 @@ export async function buildSampleInvoiceHtml(tpl: InvoiceTemplate) {
     email: null,
   };
   const today = istDay();
-  const html = renderInvoice({
-    number: `${tpl.numberPrefix}/26-27/0001`,
-    dateYmd: today,
-    statusWatermark: null,
-    poNumber: "PO-26111501-SAMPLEPNT",
-    poDateYmd: today,
-    eWayBillNo: "331012345678",
-    vehicleNo: "KA01AB1234",
-    transporterName: "Sample Logistics",
-    lrNo: "LR-1001",
-    lrDateYmd: today,
-    remarks: null,
-    billing: { ...party, branchName: undefined },
-    shipping: party,
-    lines,
-    totals: sumTaxes(lines),
-    template: tpl,
-    logoUri: await imageDataUri(tpl.logoPath),
-  });
-  return { html, filename: "sample-invoice.pdf" };
+  return invoiceDoc(
+    {
+      number: `${tpl.numberPrefix}/26-27/0001`,
+      dateYmd: today,
+      statusWatermark: null,
+      poNumber: "PO-26111501-SAMPLEPNT",
+      poDateYmd: today,
+      eWayBillNo: "331012345678",
+      vehicleNo: "KA01AB1234",
+      transporterName: "Sample Logistics",
+      lrNo: "LR-1001",
+      lrDateYmd: today,
+      remarks: null,
+      billing: { ...party, branchName: undefined },
+      shipping: party,
+      lines,
+      totals: sumTaxes(lines),
+      template: tpl,
+      logoUri: await imageDataUri(tpl.logoPath),
+    },
+    "sample-invoice.pdf",
+  );
 }

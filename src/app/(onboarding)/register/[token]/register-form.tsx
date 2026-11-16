@@ -69,7 +69,7 @@ export function RegisterForm({
     }
   }
 
-  const expires = new Date(expiresAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const expires = new Date(expiresAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
   return (
     <form onSubmit={onSubmit} className="mt-8" noValidate>

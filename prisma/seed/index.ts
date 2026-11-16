@@ -12,6 +12,7 @@ import { db } from "@/server/db";
 import { setClock } from "@/server/domain/clock";
 import { addDays, istDay } from "@/server/domain/dates";
 import { hashPassword } from "@/server/auth/crypto";
+import { putFile } from "@/server/services/files";
 import { DEFAULT_INVOICE_TEMPLATE, DEFAULT_PO_TEMPLATE } from "@/server/services/templates";
 import { stateName } from "@/server/services/address";
 import * as orders from "@/server/services/orders";
@@ -48,9 +49,23 @@ async function wipe() {
   if (list) await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
 }
 
+/**
+ * The seed wipes every table, so it only runs against a local database unless ALLOW_REMOTE_SEED=1 or
+ * --allow-remote is passed (as `pnpm db:supabase:seed` does).
+ */
+function assertSafeTarget() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const host = new URL(url).hostname;
+  const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+  if (!local && process.env.ALLOW_REMOTE_SEED !== "1" && !process.argv.includes("--allow-remote")) {
+    throw new Error(`Refusing to seed ${host}: the seed deletes ALL data first. Use \`pnpm db:supabase:seed\` or set ALLOW_REMOTE_SEED=1.`);
+  }
+  console.log(`Target database: ${host}`);
+}
+
+/** Logos go through the app's storage layer, so they land on disk or in Supabase Storage per STORAGE_DRIVER. */
 async function makeLogos() {
-  const dir = path.join(process.cwd(), "storage", "logos");
-  await fs.mkdir(dir, { recursive: true });
   // Square typographic marks (stand-ins for the clients' own logos, which they can upload).
   const tile = (bg: string, fg: string, letter: string, word: string, font: string) =>
     `<div style="width:160px;height:160px;border-radius:36px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:${font}"><div style="font-size:78px;font-weight:800;line-height:1">${letter}</div><div style="font-size:19px;font-weight:700;margin-top:6px;letter-spacing:.3px">${word}</div></div>`;
@@ -64,7 +79,7 @@ async function makeLogos() {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     for (const [key, markup] of Object.entries(marks)) {
       await page.setContent(`<html><body style="margin:0;background:transparent"><div id="m" style="display:inline-block">${markup}</div></body></html>`);
-      await page.locator("#m").screenshot({ path: path.join(dir, `${key}.png`), omitBackground: true });
+      await putFile("logos", `${key}.png`, await page.locator("#m").screenshot({ omitBackground: true }));
     }
   } finally {
     await browser.close();
@@ -72,6 +87,7 @@ async function makeLogos() {
 }
 
 async function main() {
+  assertSafeTarget();
   console.log("Seeding Kneadly demo data…");
   await wipe();
   await makeLogos();
@@ -464,7 +480,7 @@ function financialYearOf(ymd: string): string {
 
 main()
   .catch((err) => {
-    console.error("Seed failed:", err);
+    console.error("Seed failed:", err instanceof Error && err.message.startsWith("Refusing") ? err.message : err);
     process.exitCode = 1;
   })
   .finally(async () => {
