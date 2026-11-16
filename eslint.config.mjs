@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     ".next-e2e/**",
     ".next-build/**",
     "src/generated/**",
+    // Vendored React Bits components (third-party code, kept as published).
+    "src/components/reactbits/**",
     "playwright-report/**",
     "test-results/**",
     "demo/**",

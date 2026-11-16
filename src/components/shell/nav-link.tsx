@@ -30,12 +30,14 @@ export function RailLink({ href, children, exact = false, badge }: { href: strin
   );
 }
 
+/** Portal tab. Navigating between tabs runs the "page" view transition; the underline glides to the new tab. */
 export function TopLink({ href, children, exact = false }: { href: string; children: React.ReactNode; exact?: boolean }) {
   const path = usePathname();
   const active = exact ? path === href : path === href || path.startsWith(`${href}/`);
   return (
     <Link
       href={href}
+      transitionTypes={["page"]}
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative flex h-full items-center px-3 text-[14px] transition-colors",
@@ -43,7 +45,9 @@ export function TopLink({ href, children, exact = false }: { href: string; child
       )}
     >
       {children}
-      {active ? <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-cobalt-600" aria-hidden /> : null}
+      {active ? (
+        <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-cobalt-600" style={{ viewTransitionName: "nav-indicator" }} aria-hidden />
+      ) : null}
     </Link>
   );
 }

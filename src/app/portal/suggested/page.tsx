@@ -24,9 +24,23 @@ export default async function Suggested() {
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((s) => (
-            <article key={s.id} className="flex flex-col overflow-hidden rounded-lg border border-line bg-paper">
-              {s.product.imagePath ? <img src={s.product.imagePath} alt="" className="aspect-[4/3] w-full object-cover" /> : <div className="aspect-[4/3] bg-flour" />}
+          {items.map((s, i) => (
+            <article
+              key={s.id}
+              className="enter group flex flex-col overflow-hidden rounded-lg border border-line bg-paper"
+              style={{ "--enter-delay": `${i * 80}ms` } as React.CSSProperties}
+            >
+              {s.product.imagePath ? (
+                <div className="aspect-[4/3] overflow-hidden">
+                  <img
+                    src={s.product.imagePath}
+                    alt=""
+                    className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-[1.06] motion-reduce:transition-none"
+                  />
+                </div>
+              ) : (
+                <div className="aspect-[4/3] bg-flour" />
+              )}
               <div className="flex flex-1 flex-col p-5">
                 <h2 className="font-display text-[22px] leading-tight">{s.product.name}</h2>
                 <p className="mt-2 text-[14px] text-ink-2">{s.product.description}</p>
