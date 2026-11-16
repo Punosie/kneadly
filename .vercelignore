@@ -1,0 +1,12 @@
+# Not part of the web app: keep CLI uploads small.
+demo/
+scripts/film/
+tests/
+test-results/
+playwright-report/
+graphify-out/
+storage/
+logs/
+.next-e2e/
+.next-build/
+**/__pycache__/

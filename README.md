@@ -35,7 +35,7 @@ git clone git@github.com:Punosie/kneadly.git
 cd kneadly
 cp .env.example .env     # then set SESSION_SECRET (and RESEND_API_KEY to send real emails)
 pnpm install
-pnpm bootstrap           # starts Postgres in Docker, installs Chromium for PDFs, creates and seeds the database
+pnpm bootstrap           # starts Postgres in Docker, installs Chromium (used by the seed for demo logos), creates and seeds the database
 pnpm dev                 # http://localhost:3000/login
 ```
 
@@ -62,6 +62,26 @@ To return to fresh demo data before a presentation, run `pnpm db:reset` (about 2
 | `pnpm test` | 247 unit tests: GST, rounding, amount in words, numbering, the order state machine |
 | `pnpm test:e2e` | 17 Playwright browser tests of the whole business flow, on a separate `kneadly_test` database |
 | `pnpm lint` / `pnpm typecheck` / `pnpm build` | Code quality checks and a production build |
+
+## Hosted: Vercel + Supabase
+
+The app also runs on Vercel, with the database and uploaded images on Supabase (project in `ap-south-1`, Mumbai). Your local Docker setup is unchanged and stays the default: `.env` points at Docker, `.env.supabase` (git-ignored, copy from `.env.supabase.example`) points at Supabase, and the scripts below pick one or the other.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev:supabase` | Runs the app locally against the Supabase database and storage |
+| `pnpm db:supabase:deploy` | Applies pending Prisma migrations to Supabase (run after adding a migration, before deploying) |
+| `pnpm db:supabase:status` | Shows which migrations Supabase has |
+| `pnpm db:supabase:seed` | **Wipes** the Supabase database and loads the demo data (logos go to Supabase Storage) |
+| `pnpm db:supabase:studio` | Prisma Studio on the Supabase database |
+
+How it fits together:
+- **Database:** the app connects through Supabase's transaction pooler (`DATABASE_URL`, port 6543). Prisma CLI commands use the session connection (`DIRECT_URL`, port 5432) when it's set.
+- **Files:** `STORAGE_DRIVER=supabase` stores logos and product photos in the private bucket `kneadly-files`. The default, `local`, uses `storage/` on disk. The database holds the same `/files/...` paths either way, and the signed-in-only `/files` route serves them.
+- **PDFs:** generated in plain JavaScript with pdfmake (`src/server/documents/pdf.ts`), so no browser is needed on the server. The HTML templates next to it are used for the in-app previews. Keep both in step when changing a document.
+- **Lockdown:** the app never uses Supabase's Data API, so every table has row-level security on with no policies (`scripts/supabase-lockdown.sql`). Re-run that script after migrations that add tables.
+- **Safety:** `pnpm db:seed` refuses to run against anything but localhost unless `ALLOW_REMOTE_SEED=1`, which only `db:supabase:seed` sets.
+- **Vercel environment variables:** `DATABASE_URL` (pooler), `SESSION_SECRET`, `APP_URL`, `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LOG_LEVEL`. The `RESEND_*` variables are optional.
 
 ## Debug logging
 
