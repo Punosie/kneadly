@@ -131,6 +131,8 @@ test("payment, the dispatch gate, delivery and receipt", async ({ browser }) => 
     await expectToast(admin.page, "Dispatched");
     await admin.page.getByRole("button", { name: "Mark delivered" }).click();
     await expectToast(admin.page, "Marked delivered");
+    // The previous branch's toast can still be on screen, so also wait for this branch to change.
+    await expect(admin.page.getByRole("button", { name: "Mark delivered" })).toHaveCount(0);
   }
 
   // Client confirms both deliveries; the order completes.
